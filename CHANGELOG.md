@@ -3,6 +3,11 @@
 Each version has its own page under [Releases](https://github.com/CopperFrame/adofai-online/releases) with the install files.
 Cada versão tem a própria página em [Releases](https://github.com/CopperFrame/adofai-online/releases), com os arquivos de instalação.
 
+## 0.2.11
+- Redesigned online screen; all regions shown by default. / Tela online redesenhada; todas as regiões por padrão.
+- Options to hide level names and hit judgements (game Options → Graphics, and Online → Options). / Opções para ocultar nomes das fases e julgamentos.
+- One-time invitation to play online on the main menu. / Convite para jogar online no menu principal.
+
 ## 0.2.10
 - Level leader: the creator can hand over the role of picking, queueing and rejecting levels (remove/ban stay with the creator). / Líder das fases.
 - Level suggestions from any player, accepted or rejected by the host or the leader. / Sugestões de fases.

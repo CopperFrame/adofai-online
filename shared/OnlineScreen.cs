@@ -52,7 +52,7 @@ public class OnlineScreen : MonoBehaviour
     private RectTransform roomList;
     private Text roomListStatus;
     private InputField codeField;
-    private bool showAllRegions;
+    private bool showAllRegions = true; // padrão: salas de todas as regiões
     private bool busy;
     private GameObject regionMenu;
     private RectTransform regionMenuList;
@@ -90,6 +90,8 @@ public class OnlineScreen : MonoBehaviour
     private Button joinSoundButton;
     private Button ghostOpacityButton;
     private Button ghostNamesButton;
+    private Button hideLevelNameButton;
+    private Button hideHitTextButton;
     private Text statsText;
     private int reportArmedId = -1;
     private float reportArmedUntil;
@@ -305,7 +307,9 @@ public class OnlineScreen : MonoBehaviour
         }
         SetText(statsText, stats == null
             ? ""
-            : "Jogadores online: " + stats.online + "  ·  Salas com jogadores: " + stats.rooms + "  ·  Ativos hoje: " + stats.today);
+            : "<color=" + Hex(Green) + ">●</color> <b>" + stats.online + "</b> " + Loc.T("online")
+              + "   <color=" + Hex(Blue) + ">●</color> <b>" + stats.rooms + "</b> " + Loc.T("salas")
+              + "   <color=" + Hex(Orange) + ">●</color> <b>" + stats.today + "</b> " + Loc.T("hoje"));
     }
 
     private IEnumerator RefreshRooms(bool silent = false)
@@ -350,7 +354,7 @@ public class OnlineScreen : MonoBehaviour
         var playing = shown.Where(r => r.inGame).ToList();
         if (waiting.Count > 0)
         {
-            AddSection($"Aguardando jogadores  <color=#ffffff88>({waiting.Count})</color>");
+            AddSection(Loc.T("Abertas") + "  <color=#ffffff88>" + waiting.Count + "</color>", Green);
             foreach (var r in waiting)
             {
                 AddRoomRow(r);
@@ -358,7 +362,7 @@ public class OnlineScreen : MonoBehaviour
         }
         if (playing.Count > 0)
         {
-            AddSection($"Em partida  <color=#ffffff88>({playing.Count})</color>  <size=24><color=#ffffff66>entre para assistir</color></size>");
+            AddSection(Loc.T("Em partida") + "  <color=#ffffff88>" + playing.Count + "</color>", Orange);
             foreach (var r in playing)
             {
                 AddRoomRow(r);
@@ -488,8 +492,8 @@ public class OnlineScreen : MonoBehaviour
         Place(pingText.rectTransform, new Vector2(1f, 1f), new Vector2(-40f, -18f), new Vector2(300f, 92f));
 
         // opções (idioma, servidores...): só na vista de salas, no canto de cima à direita
-        optionsButton = MakeButton(panel.transform, "Opções", 30, ShowOptions);
-        Place((RectTransform)optionsButton.transform, new Vector2(1f, 1f), new Vector2(-30f, -22f), new Vector2(210f, 72f), new Vector2(1f, 1f));
+        optionsButton = Tint(MakeButton(panel.transform, "Opções", 30, ShowOptions), Purple);
+        Place((RectTransform)optionsButton.transform, new Vector2(1f, 1f), new Vector2(-30f, -20f), new Vector2(280f, 80f), new Vector2(1f, 1f));
 
         BuildLobbyView();
         BuildRoomView();
@@ -535,30 +539,29 @@ public class OnlineScreen : MonoBehaviour
         left.offsetMin = new Vector2(30f, 30f);
         left.offsetMax = new Vector2(30f + 560f, 0f);
 
-        float y = -36f;
-        Label(left, "Seu nome", ref y, 34f);
-        nameField = MakeInputField(left, "Como os outros vão te ver", 30f, 36);
+        float y = -40f;
+        nameField = MakeInputField(left, "Seu nome", 30f, 36);
         nameField.characterLimit = 24;
         nameField.text = OnlineClient.PlayerName;
-        Row((RectTransform)nameField.transform, ref y, 72f);
+        Row((RectTransform)nameField.transform, ref y, 80f);
 
-        Label(left, "Região das salas", ref y, 34f);
-        regionButton = MakeButton(left, "", 34, () => ToggleMenu(regionMenu));
-        Row((RectTransform)regionButton.transform, ref y, 72f);
+        regionButton = Tint(MakeButton(left, "", 36, () => ToggleMenu(regionMenu)), Blue);
+        Row((RectTransform)regionButton.transform, ref y, 92f);
 
-        y -= 8f;
-        var createPublic = MakeButton(left, "Criar sala pública", 36, () => StartCoroutine(CreateRoom(true)), light: true);
-        Row((RectTransform)createPublic.transform, ref y, 76f);
-        var createPrivate = MakeButton(left, "Criar sala privada", 34, () => StartCoroutine(CreateRoom(false)));
-        Row((RectTransform)createPrivate.transform, ref y, 70f);
+        y -= 10f;
+        // criar sala: pública (verde) e privada (roxo), do mesmo tamanho
+        var createPublic = Tint(MakeButton(left, "Criar sala", 40, () => StartCoroutine(CreateRoom(true)), light: true), Green);
+        Row((RectTransform)createPublic.transform, ref y, 92f);
+        var createPrivate = Tint(MakeButton(left, "Sala privada", 40, () => StartCoroutine(CreateRoom(false))), Purple);
+        Row((RectTransform)createPrivate.transform, ref y, 92f);
 
         // senha da sala: vale ao criar (sala protegida) e ao entrar numa sala com senha
-        passwordField = MakeInputField(left, "Senha da sala (opcional)", 30f, 30);
+        passwordField = MakeInputField(left, "Senha (opcional)", 30f, 30);
         passwordField.contentType = InputField.ContentType.Password;
         passwordField.characterLimit = 40;
-        Row((RectTransform)passwordField.transform, ref y, 72f);
+        Row((RectTransform)passwordField.transform, ref y, 76f);
 
-        Label(left, "Entrar com código", ref y, 34f);
+        y -= 10f;
         codeField = MakeInputField(left, "ABC12", 200f, 40);
         codeField.characterLimit = 5;
         codeField.characterValidation = InputField.CharacterValidation.Alphanumeric;
@@ -571,8 +574,8 @@ public class OnlineScreen : MonoBehaviour
             }
         });
         Row((RectTransform)codeField.transform, ref y, 78f);
-        var join = MakeButton(codeField.transform, "Entrar", 34, () => JoinRoom(codeField.text), light: true);
-        Place((RectTransform)join.transform, new Vector2(1f, 0.5f), new Vector2(-8f, 0f), new Vector2(180f, 64f), new Vector2(1f, 0.5f));
+        var join = Tint(MakeButton(codeField.transform, "Entrar", 38, () => JoinRoom(codeField.text), light: true), Green);
+        Place((RectTransform)join.transform, new Vector2(1f, 0.5f), new Vector2(-8f, 0f), new Vector2(230f, 70f), new Vector2(1f, 0.5f));
 
         // coluna da direita: salas públicas
         var right = NewRect("Rooms", root);
@@ -581,28 +584,29 @@ public class OnlineScreen : MonoBehaviour
         right.offsetMin = new Vector2(30f + 560f + 30f, 30f);
         right.offsetMax = new Vector2(-30f, 0f);
 
-        var header = MakeText(right, "Salas abertas", 40, Color.white);
-        Place(header.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 0f), new Vector2(500f, 80f));
+        var header = MakeText(right, "Salas", 46, Color.white);
+        Place(header.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 0f), new Vector2(200f, 80f));
 
-        // números públicos do servidor: quem está online agora e quantos jogaram hoje
-        statsText = MakeText(right, "", 26, Muted);
-        Place(statsText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, -84f), new Vector2(1100f, 40f));
+        // números públicos do servidor (colorido): online agora, salas com jogadores, ativos hoje
+        statsText = MakeText(right, "", 28, Muted);
+        // telas 16:9 têm a coluna mais estreita: os números ficam numa linha própria, abaixo do título
+        Place(statsText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, -86f), new Vector2(900f, 40f));
 
-        var refresh = MakeButton(right, "Atualizar", 32, () => StartCoroutine(RefreshRooms()));
-        Place((RectTransform)refresh.transform, new Vector2(1f, 1f), new Vector2(0f, 0f), new Vector2(230f, 76f));
-        allRegionsButton = MakeButton(right, "Todas as regiões", 32, () =>
+        var refresh = Tint(MakeButton(right, "Atualizar", 34, () => StartCoroutine(RefreshRooms())), Blue);
+        Place((RectTransform)refresh.transform, new Vector2(1f, 1f), new Vector2(0f, 0f), new Vector2(290f, 84f));
+        allRegionsButton = Tint(MakeButton(right, "Todas", 34, () =>
         {
             showAllRegions = !showAllRegions;
             UpdateRegionLabels();
             StartCoroutine(RefreshRooms());
-        });
-        Place((RectTransform)allRegionsButton.transform, new Vector2(1f, 1f), new Vector2(-250f, 0f), new Vector2(330f, 76f));
+        }), Orange);
+        Place((RectTransform)allRegionsButton.transform, new Vector2(1f, 1f), new Vector2(-310f, 0f), new Vector2(250f, 84f));
 
         var scrollGo = new GameObject("Scroll", typeof(RectTransform), typeof(ScrollRect));
         scrollGo.transform.SetParent(right, false);
         var scrt = (RectTransform)scrollGo.transform;
         Stretch(scrt);
-        scrt.offsetMax = new Vector2(0f, -134f);
+        scrt.offsetMax = new Vector2(0f, -136f);
         var scroll = scrollGo.GetComponent<ScrollRect>();
         scroll.horizontal = false;
         scroll.scrollSensitivity = 60f;
@@ -647,10 +651,10 @@ public class OnlineScreen : MonoBehaviour
         left.offsetMax = new Vector2(30f + 640f, 0f);
 
         // topo: código da sala (para passar aos amigos) e onde o servidor está
-        var codeLabel = MakeText(left, "Código da sala", 26, Muted);
+        var codeLabel = MakeText(left, "Código", 26, Muted);
         codeLabel.alignment = TextAnchor.MiddleCenter;
         Place(codeLabel.rectTransform, new Vector2(0f, 1f), new Vector2(30f, -26f), new Vector2(580f, 36f), new Vector2(0f, 1f));
-        roomCodeText = MakeText(left, "", 76, Color.white);
+        roomCodeText = MakeText(left, "", 80, Blue);
         roomCodeText.alignment = TextAnchor.MiddleCenter;
         Place(roomCodeText.rectTransform, new Vector2(0f, 1f), new Vector2(30f, -60f), new Vector2(580f, 80f), new Vector2(0f, 1f));
         roomInfoText = MakeText(left, "", 26, Muted);
@@ -658,46 +662,46 @@ public class OnlineScreen : MonoBehaviour
         Place(roomInfoText.rectTransform, new Vector2(0f, 1f), new Vector2(30f, -142f), new Vector2(580f, 36f), new Vector2(0f, 1f));
 
         // grupo "Fase": a fase da sala, quem escolhe e a fila
-        var levelCard = NewGroup(left, "Fase", -190f, 292f);
+        var levelCard = NewGroup(left, "Fase", -190f, 284f, Blue);
         levelText = MakeText(levelCard, "", 34, Color.white);
         levelText.horizontalOverflow = HorizontalWrapMode.Wrap;
         levelText.verticalOverflow = VerticalWrapMode.Truncate;
         Place(levelText.rectTransform, new Vector2(0f, 1f), new Vector2(16f, -44f), new Vector2(548f, 116f), new Vector2(0f, 1f));
         // anfitrião e líder: Escolher / + Fila / Sugestões; os outros jogadores: Sugerir fase / Sugestões
-        chooseLevelButton = MakeButton(levelCard, "Escolher fase", 22, () => ShowLevelPicker(false));
-        Place((RectTransform)chooseLevelButton.transform, new Vector2(0f, 1f), new Vector2(16f, -166f), new Vector2(176f, 58f), new Vector2(0f, 1f));
-        queueAddButton = MakeButton(levelCard, "+ Fila", 22, () => ShowLevelPicker(true));
-        Place((RectTransform)queueAddButton.transform, new Vector2(0f, 1f), new Vector2(204f, -166f), new Vector2(176f, 58f), new Vector2(0f, 1f));
-        suggestLevelButton = MakeButton(levelCard, "Sugerir fase", 26, () => ShowLevelPicker(false, true));
-        Place((RectTransform)suggestLevelButton.transform, new Vector2(0f, 1f), new Vector2(16f, -166f), new Vector2(268f, 58f), new Vector2(0f, 1f));
-        suggestionsButton = MakeButton(levelCard, "Sugestões", 22, ShowSuggestions);
-        Place((RectTransform)suggestionsButton.transform, new Vector2(0f, 1f), new Vector2(392f, -166f), new Vector2(176f, 58f), new Vector2(0f, 1f));
+        chooseLevelButton = Tint(MakeButton(levelCard, "Escolher", 28, () => ShowLevelPicker(false)), Blue);
+        Place((RectTransform)chooseLevelButton.transform, new Vector2(0f, 1f), new Vector2(16f, -150f), new Vector2(176f, 68f), new Vector2(0f, 1f));
+        queueAddButton = Tint(MakeButton(levelCard, "+ Fila", 28, () => ShowLevelPicker(true)), Blue);
+        Place((RectTransform)queueAddButton.transform, new Vector2(0f, 1f), new Vector2(204f, -150f), new Vector2(176f, 68f), new Vector2(0f, 1f));
+        suggestLevelButton = Tint(MakeButton(levelCard, "Sugerir", 30, () => ShowLevelPicker(false, true)), Green);
+        Place((RectTransform)suggestLevelButton.transform, new Vector2(0f, 1f), new Vector2(16f, -150f), new Vector2(268f, 68f), new Vector2(0f, 1f));
+        suggestionsButton = Tint(MakeButton(levelCard, "Sugestões", 26, ShowSuggestions), Purple);
+        Place((RectTransform)suggestionsButton.transform, new Vector2(0f, 1f), new Vector2(392f, -150f), new Vector2(176f, 68f), new Vector2(0f, 1f));
         queueText = MakeText(levelCard, "", 24, Muted);
         queueText.horizontalOverflow = HorizontalWrapMode.Wrap;
         queueText.verticalOverflow = VerticalWrapMode.Truncate;
-        Place(queueText.rectTransform, new Vector2(0f, 1f), new Vector2(16f, -232f), new Vector2(392f, 52f), new Vector2(0f, 1f));
-        queueClearButton = MakeButton(levelCard, "Limpar fila", 22, () => client.SetQueue(new Newtonsoft.Json.Linq.JArray()));
-        Place((RectTransform)queueClearButton.transform, new Vector2(0f, 1f), new Vector2(420f, -234f), new Vector2(144f, 48f), new Vector2(0f, 1f));
+        Place(queueText.rectTransform, new Vector2(0f, 1f), new Vector2(16f, -226f), new Vector2(360f, 52f), new Vector2(0f, 1f));
+        queueClearButton = Tint(MakeButton(levelCard, "Limpar", 26, () => client.SetQueue(new Newtonsoft.Json.Linq.JArray())), Danger);
+        Place((RectTransform)queueClearButton.transform, new Vector2(0f, 1f), new Vector2(392f, -222f), new Vector2(176f, 56f), new Vector2(0f, 1f));
 
         // grupo "Modificadores": o anfitrião escolhe, os outros só veem
-        var modsCard = NewGroup(left, "Modificadores", -494f, 118f);
-        immortalButton = MakeButton(modsCard, "Imortal", 26, ToggleImmortal);
-        Place((RectTransform)immortalButton.transform, new Vector2(0f, 1f), new Vector2(16f, -48f), new Vector2(268f, 58f), new Vector2(0f, 1f));
-        speedButton = MakeButton(modsCard, "Velocidade", 26, CycleSpeed);
-        Place((RectTransform)speedButton.transform, new Vector2(0f, 1f), new Vector2(296f, -48f), new Vector2(268f, 58f), new Vector2(0f, 1f));
+        var modsCard = NewGroup(left, "Modificadores", -488f, 118f, Orange);
+        immortalButton = Tint(MakeButton(modsCard, "Imortal", 30, ToggleImmortal), Orange);
+        Place((RectTransform)immortalButton.transform, new Vector2(0f, 1f), new Vector2(16f, -46f), new Vector2(268f, 68f), new Vector2(0f, 1f));
+        speedButton = Tint(MakeButton(modsCard, "Velocidade", 30, CycleSpeed), Orange);
+        Place((RectTransform)speedButton.transform, new Vector2(0f, 1f), new Vector2(296f, -46f), new Vector2(268f, 68f), new Vector2(0f, 1f));
         modsText = MakeText(modsCard, "", 26, Muted);
         modsText.alignment = TextAnchor.MiddleCenter;
         Place(modsText.rectTransform, new Vector2(0f, 1f), new Vector2(16f, -48f), new Vector2(548f, 58f), new Vector2(0f, 1f));
 
         // botões de baixo
-        var leave = MakeButton(left, "Sair da sala", 32, () => client.Leave());
-        Place((RectTransform)leave.transform, new Vector2(0f, 0f), new Vector2(40f, 40f), new Vector2(260f, 84f));
-        readyButton = MakeButton(left, "Pronto", 36, () =>
+        var leave = Tint(MakeButton(left, "Sair", 38, () => client.Leave()), Danger);
+        Place((RectTransform)leave.transform, new Vector2(0f, 0f), new Vector2(30f, 22f), new Vector2(270f, 88f));
+        readyButton = Tint(MakeButton(left, "Pronto", 36, () =>
         {
             var me = client.GetPlayer(client.myId);
             client.SetReady(me == null || !me.ready);
-        }, light: true);
-        Place((RectTransform)readyButton.transform, new Vector2(1f, 0f), new Vector2(-40f, 40f), new Vector2(290f, 84f));
+        }, light: true), Green);
+        Place((RectTransform)readyButton.transform, new Vector2(1f, 0f), new Vector2(-30f, 22f), new Vector2(300f, 88f));
 
         // direita: jogadores
         var right = NewRect("Players", root);
@@ -705,8 +709,8 @@ public class OnlineScreen : MonoBehaviour
         right.anchorMax = Vector2.one;
         right.offsetMin = new Vector2(30f + 640f + 30f, 30f);
         right.offsetMax = new Vector2(-30f, 0f);
-        var header = MakeText(right, $"Jogadores (até {OnlineClient.MaxPlayers})", 40, Color.white);
-        Place(header.rectTransform, new Vector2(0f, 1f), Vector2.zero, new Vector2(700f, 80f));
+        playersHeader = MakeText(right, "Jogadores", 44, Color.white);
+        Place(playersHeader.rectTransform, new Vector2(0f, 1f), Vector2.zero, new Vector2(700f, 80f));
         playerList = NewRect("List", right);
         playerList.anchorMin = new Vector2(0f, 1f);
         playerList.anchorMax = new Vector2(1f, 1f);
@@ -725,7 +729,7 @@ public class OnlineScreen : MonoBehaviour
 
         // começar fica embaixo, à direita, longe dos botões da coluna da sala (só o anfitrião vê)
         // fora de partida: começa; com a partida em andamento (anfitrião voltou à sala): encerra para todos
-        startButton = MakeButton(right, "Começar partida", 40, () =>
+        startButton = Tint(MakeButton(right, "Começar partida", 40, () =>
         {
             if (client.inGame)
             {
@@ -735,16 +739,16 @@ public class OnlineScreen : MonoBehaviour
             {
                 client.StartGame();
             }
-        }, light: true);
-        Place((RectTransform)startButton.transform, new Vector2(1f, 1f), new Vector2(0f, 2f), new Vector2(400f, 80f));
+        }, light: true), Green);
+        Place((RectTransform)startButton.transform, new Vector2(1f, 1f), new Vector2(0f, 0f), new Vector2(460f, 92f));
     }
 
     // caixa clara com título, para agrupar itens da sala; devolve o corpo onde ficam os controles
-    private RectTransform NewGroup(RectTransform parent, string title, float top, float height)
+    private RectTransform NewGroup(RectTransform parent, string title, float top, float height, Color accent)
     {
-        var card = PortUi.MakePanel(parent, "Group", new Color(1f, 1f, 1f, 0.06f)).rectTransform;
+        var card = PortUi.MakePanel(parent, "Group", new Color(accent.r, accent.g, accent.b, 0.09f)).rectTransform;
         Place(card, new Vector2(0f, 1f), new Vector2(30f, top), new Vector2(580f, height), new Vector2(0f, 1f));
-        var head = MakeText(card, title, 26, Muted);
+        var head = MakeText(card, title, 26, accent);
         Place(head.rectTransform, new Vector2(0f, 1f), new Vector2(16f, -8f), new Vector2(548f, 36f), new Vector2(0f, 1f));
         return card;
     }
@@ -899,6 +903,7 @@ public class OnlineScreen : MonoBehaviour
         {
             AddPlayerRow(p);
         }
+        SetText(playersHeader, Loc.T("Jogadores") + "  <color=" + Hex(Gold) + ">" + client.players.Count + "</color><color=#ffffff66>/" + OnlineClient.MaxPlayers + "</color>");
 
         var me = client.GetPlayer(client.myId);
         bool ready = me != null && me.ready;
@@ -937,8 +942,8 @@ public class OnlineScreen : MonoBehaviour
         chooseLevelButton.gameObject.SetActive(pick);
         suggestLevelButton.gameObject.SetActive(!pick && !client.isSpectator);
         var rt = (RectTransform)suggestionsButton.transform;
-        rt.anchoredPosition = pick ? new Vector2(392f, -166f) : new Vector2(296f, -166f);
-        rt.sizeDelta = pick ? new Vector2(176f, 58f) : new Vector2(268f, 58f);
+        rt.anchoredPosition = pick ? new Vector2(392f, -150f) : new Vector2(296f, -150f);
+        rt.sizeDelta = pick ? new Vector2(176f, 68f) : new Vector2(268f, 68f);
     }
 
     private void ShowSuggestions()
@@ -1090,6 +1095,7 @@ public class OnlineScreen : MonoBehaviour
 
     // ------------------------------------------------------------------ chat da sala
 
+    private Text playersHeader;
     private RectTransform chatPanel;
     private const float PlayerRowHeight = 60f;
 
@@ -1155,8 +1161,8 @@ public class OnlineScreen : MonoBehaviour
                 SendChat();
             }
         });
-        var send = MakeButton(chatPanel, "Enviar", 32, SendChat, light: true);
-        Place((RectTransform)send.transform, new Vector2(1f, 0f), new Vector2(-12f, 10f), new Vector2(200f, 76f), new Vector2(1f, 0f));
+        var send = Tint(MakeButton(chatPanel, "Enviar", 32, SendChat, light: true), Blue);
+        Place((RectTransform)send.transform, new Vector2(1f, 0f), new Vector2(-12f, 8f), new Vector2(240f, 80f), new Vector2(1f, 0f));
     }
 
     private void SendChat()
@@ -1315,11 +1321,21 @@ public class OnlineScreen : MonoBehaviour
 
     private void AddPlayerRow(OnlineClient.Player p)
     {
-        var row = MakePanel(playerList, "Player " + p.id, Card).rectTransform;
+        bool isHost = p.id == client.hostId;
+        Color roleColor = p.ready ? Green : isHost ? Gold : new Color(1f, 1f, 1f, 0.35f);
+        var row = MakePanel(playerList, "Player " + p.id, new Color(roleColor.r, roleColor.g, roleColor.b, 0.1f)).rectTransform;
         row.gameObject.AddComponent<LayoutElement>().preferredHeight = RowHeight;
 
-        string name = ChatFilter.Clean(p.name) + (p.id == client.myId ? "  <color=#ffffff88>(você)</color>" : "");
-        var nameText = MakeText(row, name, 32, Color.white);
+        // faixa colorida na lateral: verde = pronto, dourado = anfitrião, cinza = esperando
+        var stripe = PortUi.MakePanel(row, "Stripe", roleColor).rectTransform;
+        stripe.anchorMin = new Vector2(0f, 0f);
+        stripe.anchorMax = new Vector2(0f, 1f);
+        stripe.pivot = new Vector2(0f, 0.5f);
+        stripe.offsetMin = new Vector2(0f, 8f);
+        stripe.offsetMax = new Vector2(7f, -8f);
+
+        string name = ChatFilter.Clean(p.name) + (p.id == client.myId ? "  <color=" + Hex(Blue) + "><size=24>" + Loc.T("você") + "</size></color>" : "");
+        var nameText = MakeText(row, name, 32, isHost ? Gold : Color.white);
         nameText.rectTransform.anchorMin = Vector2.zero;
         nameText.rectTransform.anchorMax = Vector2.one;
         nameText.rectTransform.offsetMin = new Vector2(30f, 0f);
@@ -1328,28 +1344,28 @@ public class OnlineScreen : MonoBehaviour
         var tags = new List<string>();
         if (p.id == client.hostId)
         {
-            tags.Add("<color=#ffd166>Anfitrião</color>");
+            tags.Add("<color=" + Hex(Gold) + ">" + Loc.T("Anfitrião") + "</color>");
         }
         else if (p.id == client.leaderId)
         {
-            tags.Add("<color=#7fb2ff>Líder</color>");
+            tags.Add("<color=" + Hex(Blue) + ">" + Loc.T("Líder") + "</color>");
         }
-        tags.Add(p.ready ? "<color=#8be28b>Pronto</color>" : "<color=#ffffff88>Esperando</color>");
+        tags.Add(p.ready ? "<color=" + Hex(Green) + ">" + Loc.T("Pronto") + "</color>" : "<color=#ffffff66>…</color>");
         var tagText = MakeText(row, string.Join("   ", tags), 26, Color.white);
         tagText.alignment = TextAnchor.MiddleRight;
         tagText.rectTransform.anchorMin = Vector2.zero;
         tagText.rectTransform.anchorMax = Vector2.one;
         tagText.rectTransform.offsetMin = new Vector2(0f, 0f);
-        tagText.rectTransform.offsetMax = new Vector2(p.id == client.myId ? -30f : client.isHost ? (client.inGame ? -348f : -510f) : -200f, 0f);
+        tagText.rectTransform.offsetMax = new Vector2(p.id == client.myId ? -30f : client.isHost ? (client.inGame ? -380f : -580f) : -200f, 0f);
 
         if (client.isHost && p.id != client.myId)
         {
             int id = p.id;
-            var kick = MakeButton(row, "Remover", 28, () => client.Kick(id));
-            Place((RectTransform)kick.transform, new Vector2(1f, 0.5f), new Vector2(-10f, 0f), new Vector2(160f, 50f), new Vector2(1f, 0.5f));
+            var kick = Tint(MakeButton(row, "Remover", 28, () => client.Kick(id)), Danger);
+            Place((RectTransform)kick.transform, new Vector2(1f, 0.5f), new Vector2(-10f, 0f), new Vector2(170f, 54f), new Vector2(1f, 0.5f));
             // banir pede um segundo clique (3 s) para não banir sem querer
             bool armed = banArmedId == id && Time.unscaledTime < banArmedUntil;
-            var ban = MakeButton(row, armed ? "Confirmar" : "Banir", 28, () =>
+            var ban = Tint(MakeButton(row, armed ? "Confirmar" : "Banir", 28, () =>
             {
                 if (banArmedId == id && Time.unscaledTime < banArmedUntil)
                 {
@@ -1362,14 +1378,14 @@ public class OnlineScreen : MonoBehaviour
                     banArmedUntil = Time.unscaledTime + 3f;
                     RefreshRoom();
                 }
-            });
-            Place((RectTransform)ban.transform, new Vector2(1f, 0.5f), new Vector2(-180f, 0f), new Vector2(150f, 50f), new Vector2(1f, 0.5f));
+            }), Danger);
+            Place((RectTransform)ban.transform, new Vector2(1f, 0.5f), new Vector2(-190f, 0f), new Vector2(170f, 54f), new Vector2(1f, 0.5f));
             if (!client.inGame)
             {
                 // o líder das fases só escolhe e recusa fases: não remove, não bane, não muda modificadores nem começa a partida
                 bool isLeaderRow = p.id == client.leaderId;
-                var transfer = MakeButton(row, isLeaderRow ? "Tirar líder" : "Tornar líder", 22, () => client.SetLeader(isLeaderRow ? 0 : id));
-                Place((RectTransform)transfer.transform, new Vector2(1f, 0.5f), new Vector2(-340f, 0f), new Vector2(150f, 50f), new Vector2(1f, 0.5f));
+                var transfer = Tint(MakeButton(row, isLeaderRow ? "Tirar líder" : "Tornar líder", 22, () => client.SetLeader(isLeaderRow ? 0 : id)), Blue);
+                Place((RectTransform)transfer.transform, new Vector2(1f, 0.5f), new Vector2(-380f, 0f), new Vector2(180f, 54f), new Vector2(1f, 0.5f));
             }
         }
         else if (!client.isHost && p.id != client.myId)
@@ -1377,7 +1393,7 @@ public class OnlineScreen : MonoBehaviour
             // denunciar também pede um segundo clique (3 s); o servidor registra o nome e as últimas mensagens do denunciado
             int id = p.id;
             bool armed = reportArmedId == id && Time.unscaledTime < reportArmedUntil;
-            var report = MakeButton(row, armed ? "Confirmar" : "Denunciar", 26, () =>
+            var report = Tint(MakeButton(row, armed ? "Confirmar" : "Denunciar", 26, () =>
             {
                 if (reportArmedId == id && Time.unscaledTime < reportArmedUntil)
                 {
@@ -1390,47 +1406,56 @@ public class OnlineScreen : MonoBehaviour
                     reportArmedUntil = Time.unscaledTime + 3f;
                     RefreshRoom();
                 }
-            });
+            }), Orange);
             Place((RectTransform)report.transform, new Vector2(1f, 0.5f), new Vector2(-10f, 0f), new Vector2(180f, 50f), new Vector2(1f, 0.5f));
         }
     }
 
-    private void AddSection(string title)
+    private void AddSection(string title, Color color)
     {
-        var t = MakeText(roomList, title, 32, new Color(1f, 0.85f, 0.5f));
-        t.gameObject.AddComponent<LayoutElement>().preferredHeight = 56f;
+        var t = MakeText(roomList, title, 30, color);
+        t.gameObject.AddComponent<LayoutElement>().preferredHeight = 50f;
     }
 
     private void AddRoomRow(OnlineClient.RoomInfo r)
     {
-        var row = MakePanel(roomList, "Room " + r.code, r.inGame ? new Color(1f, 0.82f, 0.4f, 0.06f) : Card).rectTransform;
-        row.gameObject.AddComponent<LayoutElement>().preferredHeight = 128f;
+        Color accent = r.inGame ? Orange : Green;
+        var row = MakePanel(roomList, "Room " + r.code, new Color(accent.r, accent.g, accent.b, 0.08f)).rectTransform;
+        row.gameObject.AddComponent<LayoutElement>().preferredHeight = 116f;
+
+        // faixa colorida na lateral: verde = esperando jogadores, laranja = em partida
+        var stripe = PortUi.MakePanel(row, "Stripe", accent).rectTransform;
+        stripe.anchorMin = new Vector2(0f, 0f);
+        stripe.anchorMax = new Vector2(0f, 1f);
+        stripe.pivot = new Vector2(0f, 0.5f);
+        stripe.offsetMin = new Vector2(0f, 10f);
+        stripe.offsetMax = new Vector2(8f, -10f);
 
         // nome da sala e fase
-        var title = MakeText(row, r.name + (r.locked ? "  <color=#ffd166><size=26>(senha)</size></color>" : ""), 38, Color.white);
+        var title = MakeText(row, r.name + (r.locked ? "  <color=" + Hex(Gold) + "><size=24>" + Loc.T("senha") + "</size></color>" : ""), 38, Color.white);
         title.alignment = TextAnchor.LowerLeft;
         title.rectTransform.anchorMin = new Vector2(0f, 0.5f);
         title.rectTransform.anchorMax = new Vector2(1f, 1f);
-        title.rectTransform.offsetMin = new Vector2(30f, 0f);
+        title.rectTransform.offsetMin = new Vector2(32f, 0f);
         title.rectTransform.offsetMax = new Vector2(-560f, -8f);
         var level = MakeText(row, string.IsNullOrEmpty(r.level)
-            ? "<color=#ffffff66>Fase ainda não escolhida</color>"
-            : "<color=#ffffff88>Fase:</color> " + r.level, 28, Muted);
+            ? "<color=#ffffff55>" + Loc.T("Sem fase") + "</color>"
+            : "<color=" + Hex(Blue) + ">" + r.level + "</color>", 28, Muted);
         level.alignment = TextAnchor.UpperLeft;
         level.horizontalOverflow = HorizontalWrapMode.Wrap;
         level.verticalOverflow = VerticalWrapMode.Truncate;
         level.rectTransform.anchorMin = new Vector2(0f, 0f);
         level.rectTransform.anchorMax = new Vector2(1f, 0.5f);
-        level.rectTransform.offsetMin = new Vector2(30f, 8f);
+        level.rectTransform.offsetMin = new Vector2(32f, 8f);
         level.rectTransform.offsetMax = new Vector2(-560f, -4f);
 
         // ocupação (bolinhas) e região
         var seats = new System.Text.StringBuilder();
         for (int i = 0; i < r.maxPlayers; i++)
         {
-            seats.Append(i < r.players ? "<color=#8be28b>●</color>" : "<color=#ffffff40>●</color>");
+            seats.Append(i < r.players ? "<color=" + Hex(accent) + ">●</color>" : "<color=#ffffff30>●</color>");
         }
-        var occupancy = MakeText(row, seats + $"  <size=26>{r.players}/{r.maxPlayers}</size>", 34, Color.white);
+        var occupancy = MakeText(row, seats + $"  <size=26><b>{r.players}</b>/{r.maxPlayers}</size>", 34, Color.white);
         occupancy.alignment = TextAnchor.LowerCenter;
         Place(occupancy.rectTransform, new Vector2(1f, 0.5f), new Vector2(-280f, 4f), new Vector2(260f, 56f), new Vector2(1f, 0f));
         var region = MakeText(row, RegionLabel(r.region), 24, Muted);
@@ -1441,8 +1466,9 @@ public class OnlineScreen : MonoBehaviour
         bool canJoin = r.inGame || r.players < r.maxPlayers;
         string code = r.code;
         bool locked = r.locked;
-        var join = MakeButton(row, r.inGame ? "Assistir" : canJoin ? "Entrar" : "Cheia", 34, () => JoinRoom(code, locked), light: canJoin);
-        Place((RectTransform)join.transform, new Vector2(1f, 0.5f), new Vector2(-20f, 0f), new Vector2(240f, 92f), new Vector2(1f, 0.5f));
+        var join = Tint(MakeButton(row, r.inGame ? "Assistir" : canJoin ? "Entrar" : "Cheia", 38, () => JoinRoom(code, locked), light: canJoin),
+            r.inGame ? Orange : Green, canJoin);
+        Place((RectTransform)join.transform, new Vector2(1f, 0.5f), new Vector2(-20f, 0f), new Vector2(270f, 88f), new Vector2(1f, 0.5f));
         join.interactable = canJoin;
     }
 
@@ -1577,7 +1603,7 @@ public class OnlineScreen : MonoBehaviour
         pickerCount = MakeText(box, "", 28, Muted);
         Place(pickerCount.rectTransform, new Vector2(0f, 1f), new Vector2(470f, -20f), new Vector2(380f, 80f));
         // as placas de pedra têm proporção fixa (comprida ~5,6:1, curta ~3,9:1): botões com esse formato ficam com o texto no lugar
-        var community = MakeButton(box, "Da comunidade (ADOFAI.gg / TUF)", 26, PickCommunityLevel, light: true);
+        var community = Tint(MakeButton(box, "Da comunidade (ADOFAI.gg / TUF)", 26, PickCommunityLevel, light: true), Orange);
         Place((RectTransform)community.transform, new Vector2(1f, 1f), new Vector2(-30f, -16f), new Vector2(540f, 96f));
 
         // busca à esquerda; filtros (todas / locais / da oficina) à direita
@@ -1594,11 +1620,11 @@ public class OnlineScreen : MonoBehaviour
         for (int k = 0; k < 3; k++)
         {
             int filter = k;
-            var chip = MakeButton(box, chipNames[k], 26, () =>
+            var chip = Tint(MakeButton(box, chipNames[k], 26, () =>
             {
                 pickerFilter = filter;
                 FillLevelPicker(levelPickerSearch.text);
-            });
+            }), Blue);
             Place((RectTransform)chip.transform, new Vector2(1f, 1f), new Vector2(-30f - (2 - k) * 196f, -134f), new Vector2(188f, 48f), new Vector2(1f, 1f));
             pickerChips[k] = chip;
         }
@@ -1901,14 +1927,16 @@ public class OnlineScreen : MonoBehaviour
         optionsView.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.6f);
         optionsView.GetComponent<Button>().onClick.AddListener(() => optionsView.SetActive(false));
 
-        var box = MakePanel(optionsView.transform, "Box", new Color(0.09f, 0.08f, 0.13f, 1f)).rectTransform;
+        var box = PortUi.MakePanel(optionsView.transform, "OptionsBox", new Color(0.09f, 0.08f, 0.13f, 0.99f)).rectTransform;
         box.anchorMin = box.anchorMax = new Vector2(0.5f, 0.5f);
         box.gameObject.AddComponent<Button>().transition = Selectable.Transition.None; // toques na caixa não fecham
 
-        var title = MakeText(box, "Opções", 46, Color.white);
-        Place(title.rectTransform, new Vector2(0f, 1f), new Vector2(40f, -22f), new Vector2(600f, 80f));
+        var title = MakeText(box, "Opções", 50, Color.white);
+        Place(title.rectTransform, new Vector2(0f, 1f), new Vector2(50f, -22f), new Vector2(600f, 80f));
+        var titleBar = PortUi.MakePanel(box, "AccentBar", Purple).rectTransform;
+        Place(titleBar, new Vector2(0f, 1f), new Vector2(54f, -100f), new Vector2(150f, 8f), new Vector2(0f, 1f));
 
-        float y = -92f;
+        float y = -128f;
         if (OnlineOptions.CanEditServers)
         {
             Label(box, "Servidor principal", ref y, 30f);
@@ -1926,35 +1954,43 @@ public class OnlineScreen : MonoBehaviour
 
         // o resto das opções são botões, em duas colunas
         var cells = new List<Button>();
-        languageButton = MakeButton(box, "…", 26, CycleLanguage); // o texto vem de RefreshOptionsLabels
+        languageButton = Tint(MakeButton(box, "…", 30, CycleLanguage), Blue); // o texto vem de RefreshOptionsLabels
         cells.Add(languageButton);
         if (OnlineOptions.HasUpdateCheck)
         {
-            updatesButton = MakeButton(box, "…", 26, ToggleUpdates);
+            updatesButton = Tint(MakeButton(box, "…", 30, ToggleUpdates), Green);
             cells.Add(updatesButton);
         }
-        filterButton = MakeButton(box, "…", 26, ToggleFilter);
+        filterButton = Tint(MakeButton(box, "…", 30, ToggleFilter), Green);
         cells.Add(filterButton);
-        joinSoundButton = MakeButton(box, "…", 26, ToggleJoinSound);
+        joinSoundButton = Tint(MakeButton(box, "…", 30, ToggleJoinSound), Green);
         cells.Add(joinSoundButton);
-        ghostOpacityButton = MakeButton(box, "…", 26, CycleGhostOpacity);
+        ghostOpacityButton = Tint(MakeButton(box, "…", 30, CycleGhostOpacity), Purple);
         cells.Add(ghostOpacityButton);
-        ghostNamesButton = MakeButton(box, "…", 26, ToggleGhostNames);
+        ghostNamesButton = Tint(MakeButton(box, "…", 30, ToggleGhostNames), Green);
         cells.Add(ghostNamesButton);
+        if (OnlineOptions.HasGameplayOptions)
+        {
+            hideLevelNameButton = Tint(MakeButton(box, "…", 30, () => { OnlineOptions.HideLevelName = !OnlineOptions.HideLevelName; RefreshOptionsLabels(); }), Orange);
+            cells.Add(hideLevelNameButton);
+            hideHitTextButton = Tint(MakeButton(box, "…", 30, () => { OnlineOptions.HideHitText = !OnlineOptions.HideHitText; RefreshOptionsLabels(); }), Orange);
+            cells.Add(hideHitTextButton);
+        }
         if (OnlineOptions.CanEditServers)
         {
-            resetServersButton = MakeButton(box, "Servidores padrão", 26, ResetServersClicked);
+            resetServersButton = Tint(MakeButton(box, "Servidores padrão", 30, ResetServersClicked), Danger);
             cells.Add(resetServersButton);
         }
+        float pitch = cells.Count > 8 ? 78f : 92f;
         for (int i = 0; i < cells.Count; i++)
         {
-            Place((RectTransform)cells[i].transform, new Vector2(0f, 1f), new Vector2(44f + 80f + (i % 2) * 512f, y - (i / 2) * 72f), new Vector2(340f, 60f), new Vector2(0f, 1f)); // 340x60 = proporção da placa de pedra: o texto fica no meio dela
+            Place((RectTransform)cells[i].transform, new Vector2(0f, 1f), new Vector2(50f + (i % 2) * 510f, y - (i / 2) * pitch), new Vector2(490f, pitch - 12f), new Vector2(0f, 1f));
         }
-        y -= ((cells.Count + 1) / 2) * 72f;
+        y -= ((cells.Count + 1) / 2) * pitch;
 
-        box.sizeDelta = new Vector2(1100f, -y + 120f);
-        var save = MakeButton(box, "Salvar e fechar", 34, SaveOptions, light: true);
-        Place((RectTransform)save.transform, new Vector2(0.5f, 0f), new Vector2(0f, 28f), new Vector2(420f, 88f), new Vector2(0.5f, 0f));
+        box.sizeDelta = new Vector2(1100f, -y + 150f);
+        var save = Tint(MakeButton(box, "Salvar e fechar", 38, SaveOptions, light: true), Green);
+        Place((RectTransform)save.transform, new Vector2(0.5f, 0f), new Vector2(0f, 28f), new Vector2(500f, 92f), new Vector2(0.5f, 0f));
         optionsView.SetActive(false);
     }
 
@@ -1975,6 +2011,14 @@ public class OnlineScreen : MonoBehaviour
         RefreshOptionsLabels();
         optionsView.SetActive(true);
         optionsView.transform.SetAsLastSibling();
+        // com muitas opções a caixa pode ficar mais alta que a tela: encolhe para caber
+        Canvas.ForceUpdateCanvases();
+        var optionsBox = (RectTransform)optionsView.transform.Find("OptionsBox");
+        if (optionsBox != null && optionsBox.rect.height > 0f)
+        {
+            float fit = Mathf.Min(1f, (((RectTransform)optionsView.transform).rect.height - 24f) / optionsBox.rect.height);
+            optionsBox.localScale = new Vector3(fit, fit, 1f);
+        }
         ClearFocus();
     }
 
@@ -1995,19 +2039,33 @@ public class OnlineScreen : MonoBehaviour
         if (ghostNamesButton != null)
         {
             SetText(ghostNamesButton.GetComponentInChildren<Text>(), "Nomes dos fantasmas: " + (OnlineOptions.GhostNames ? "Sim" : "Não"));
+            SetSelected(ghostNamesButton, OnlineOptions.GhostNames, DarkTile);
+        }
+        if (hideLevelNameButton != null)
+        {
+            SetText(hideLevelNameButton.GetComponentInChildren<Text>(), "Ocultar nome da fase: " + (OnlineOptions.HideLevelName ? "Sim" : "Não"));
+            SetSelected(hideLevelNameButton, OnlineOptions.HideLevelName, DarkTile);
+        }
+        if (hideHitTextButton != null)
+        {
+            SetText(hideHitTextButton.GetComponentInChildren<Text>(), "Ocultar julgamentos: " + (OnlineOptions.HideHitText ? "Sim" : "Não"));
+            SetSelected(hideHitTextButton, OnlineOptions.HideHitText, DarkTile);
         }
         if (filterButton != null)
         {
             SetText(filterButton.GetComponentInChildren<Text>(), "Filtro do chat: " + (OnlineOptions.ChatFilter ? "Sim" : "Não"));
+            SetSelected(filterButton, OnlineOptions.ChatFilter, DarkTile);
         }
         if (joinSoundButton != null)
         {
             SetText(joinSoundButton.GetComponentInChildren<Text>(), "Som ao entrar: " + (OnlineOptions.JoinSound ? "Sim" : "Não"));
+            SetSelected(joinSoundButton, OnlineOptions.JoinSound, DarkTile);
         }
         if (updatesButton != null)
         {
             SetText(updatesButton.GetComponentInChildren<Text>(),
                 "Atualizações do mod: " + (OnlineOptions.CheckForUpdates ? "Sim" : "Não"));
+            SetSelected(updatesButton, OnlineOptions.CheckForUpdates, DarkTile);
         }
     }
 
@@ -2391,7 +2449,7 @@ public class OnlineScreen : MonoBehaviour
     // Esta tela usa a arte de pedra do jogo: os nomes abaixo escondem os do PortUi (botões e colunas de pedra).
 
     private static Button MakeButton(Transform parent, string label, int size, Action onClick, bool light = false)
-        => MakeStoneButton(parent, label, size, onClick, bright: light);
+        => Fill(MakeStoneButton(parent, label, size, onClick, bright: light));
 
     private static void SetSelected(Button b, bool selected, Color idle) => SetStoneSelected(b, selected);
 

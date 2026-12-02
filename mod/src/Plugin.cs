@@ -11,7 +11,7 @@ namespace AdofaiOnlineMod
     [BepInPlugin("adofai.port.online", "ADOFAI Online", Version)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Version = "0.2.10";
+        public const string Version = "0.2.11";
         internal static BepInEx.Logging.ManualLogSource Log;
 
         /// <summary>Partes do mod que não conseguiram se ligar ao jogo (depois de uma atualização dele, por exemplo).</summary>
@@ -21,6 +21,9 @@ namespace AdofaiOnlineMod
         internal static BepInEx.Configuration.ConfigEntry<bool> JoinSoundEntry;
         internal static BepInEx.Configuration.ConfigEntry<int> GhostOpacityEntry;
         internal static BepInEx.Configuration.ConfigEntry<bool> GhostNamesEntry;
+        internal static BepInEx.Configuration.ConfigEntry<bool> HideLevelNameEntry;
+        internal static BepInEx.Configuration.ConfigEntry<bool> HideHitTextEntry;
+        internal static BepInEx.Configuration.ConfigEntry<bool> OnlinePromoEntry;
 
         private void Awake()
         {
@@ -69,6 +72,10 @@ namespace AdofaiOnlineMod
                 "Opacity of the other players' ghosts in percent: 100, 80, 50, 25 or 0 (hidden).");
             GhostNamesEntry = Config.Bind("General", "GhostNames", true, "Show each player's name above their ghost.");
 
+            HideLevelNameEntry = Config.Bind("General", "HideLevelName", false, "Hide the level name shown inside a level.");
+            HideHitTextEntry = Config.Bind("General", "HideHitText", false, "Hide the judgement texts (Perfect, Late...) shown when you hit a tile.");
+            OnlinePromoEntry = Config.Bind("General", "OnlinePromo", true, "Show the invitation to play online once, when the main menu opens.");
+
             ServerConfig.Primary = (primary.Value ?? "").Trim();
             ServerConfig.Fallback = (fallback.Value ?? "").Trim();
             if (ServerConfig.Primary.Length == 0 && ServerConfig.Fallback.Length == 0)
@@ -79,6 +86,7 @@ namespace AdofaiOnlineMod
             OnlineOptions.Store = new ConfigStore(language, primary, fallback, CheckForUpdates, ChatFilterEntry, JoinSoundEntry, GhostOpacityEntry, GhostNamesEntry);
             OnlineOptions.HasFallbackServer = true;
             OnlineOptions.HasUpdateCheck = true;
+            OnlineOptions.HasGameplayOptions = true;
             OnlineOptions.DefaultLanguage = "auto";
             OnlineOptions.DefaultPrimary = defaultPrimary;
             OnlineOptions.DefaultFallback = defaultFallback;
@@ -116,6 +124,7 @@ namespace AdofaiOnlineMod
                 Log.LogWarning("Partes do mod que não funcionam nesta versão do jogo: " + string.Join(", ", PatchProblems));
             }
             gameObject.AddComponent<UpdateChecker>();
+            gameObject.AddComponent<LevelNameVisibility>();
         }
 
         private static void PatchAnyValid(Harmony harmony, string name, System.Func<MethodBase> findTarget, MethodInfo replacement, MethodInfo anyValid)
@@ -181,6 +190,10 @@ namespace AdofaiOnlineMod
                     return ghostOpacity.Value.ToString();
                 case "ghostnames":
                     return ghostNames.Value ? "true" : "false";
+                case "hidelevelname":
+                    return Plugin.HideLevelNameEntry.Value ? "true" : "false";
+                case "hidehittext":
+                    return Plugin.HideHitTextEntry.Value ? "true" : "false";
                 default:
                     return defaultValue;
             }
@@ -219,6 +232,12 @@ namespace AdofaiOnlineMod
                     break;
                 case "ghostnames":
                     ghostNames.Value = value == "true";
+                    break;
+                case "hidelevelname":
+                    Plugin.HideLevelNameEntry.Value = value == "true";
+                    break;
+                case "hidehittext":
+                    Plugin.HideHitTextEntry.Value = value == "true";
                     break;
             }
         }
@@ -339,7 +358,7 @@ namespace AdofaiOnlineMod
             {
                 return;
             }
-            if (!OnlineScreen.IsOpen && !LevelBrowser.IsOpen)
+            if (!OnlineScreen.IsOpen && !LevelBrowser.IsOpen && !ModPromo.Blocking)
             {
                 return;
             }
@@ -349,7 +368,11 @@ namespace AdofaiOnlineMod
                 return;
             }
             handledFrame = Time.frameCount;
-            if (LevelBrowser.IsOpen)
+            if (ModPromo.Current != null)
+            {
+                ModPromo.Current.Close(false);
+            }
+            else if (LevelBrowser.IsOpen)
             {
                 LevelBrowser.Close();
             }
@@ -366,7 +389,7 @@ namespace AdofaiOnlineMod
     {
         private static bool Prefix(ref bool __result)
         {
-            if (OnlineScreen.IsOpen || LevelBrowser.IsOpen)
+            if (OnlineScreen.IsOpen || LevelBrowser.IsOpen || ModPromo.Blocking)
             {
                 __result = false;
                 return false;
@@ -380,7 +403,7 @@ namespace AdofaiOnlineMod
     {
         private static bool Prefix(ref int __result)
         {
-            if (OnlineScreen.IsOpen || LevelBrowser.IsOpen)
+            if (OnlineScreen.IsOpen || LevelBrowser.IsOpen || ModPromo.Blocking)
             {
                 __result = 0;
                 return false;

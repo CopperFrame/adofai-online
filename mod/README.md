@@ -15,6 +15,7 @@ track as ghosts, and anyone who joins late (or finishes early) can watch live.
 - Spectator mode: join a match in progress or keep watching after you finish
 - **Players online** shown in the lobby (who is in a room now, rooms with players and players active today), and an optional
   **sound when someone joins your room** (Options)
+- **Hide level names** and **Hide hit judgements** (game Options → Graphics, also in Online → Options)
 - Room chat, with a message rate limit and an optional swear-word filter (on by default; Options screen)
 - **Level leader and suggestions:** the room creator can hand the *level leader* role to another player (only picks, queues and
   rejects levels; it cannot remove, ban, change modifiers or start the match). Any player can **suggest levels** (up to 3 each); the
@@ -168,6 +169,7 @@ contém código nem arquivos do jogo.
 - Modo espectador: entre numa partida em andamento ou continue assistindo depois de terminar
 - **Jogadores online** no lobby (quem está numa sala agora, salas com jogadores e jogadores ativos hoje) e um **som opcional
   quando alguém entra na sua sala** (Opções)
+- **Ocultar nomes das fases** e **Ocultar julgamentos** (Opções do jogo → Gráficos, e também em Online → Opções)
 - Chat da sala, com limite de mensagens por segundo e filtro opcional de palavrões (ligado por padrão; tela de Opções)
 - **Líder das fases e sugestões:** o criador da sala pode passar o papel de *líder das fases* para outro jogador (só escolhe, enfileira
   e recusa fases; não remove, não bane, não muda modificadores nem começa a partida). Qualquer jogador pode **sugerir fases** (até 3 cada);

@@ -18,6 +18,15 @@ public static class PortUi
     public static readonly Color Accent = new Color(0.36f, 0.62f, 1f, 1f);
     public static readonly Color Danger = new Color(1f, 0.42f, 0.32f, 1f);
 
+    // paleta das telas coloridas (online): verde = ir/pronto, azul = informação, laranja = atenção, dourado = anfitrião
+    public static readonly Color Green = new Color(0.43f, 0.91f, 0.63f, 1f);
+    public static readonly Color Blue = new Color(0.55f, 0.72f, 1f, 1f);
+    public static readonly Color Orange = new Color(1f, 0.72f, 0.42f, 1f);
+    public static readonly Color Purple = new Color(0.78f, 0.62f, 1f, 1f);
+    public static readonly Color Gold = new Color(1f, 0.82f, 0.4f, 1f);
+
+    public static string Hex(Color c) => "#" + ColorUtility.ToHtmlStringRGB(c);
+
     // a fonte do jogo desenha as letras bem menores que uma fonte do sistema no mesmo tamanho
     private const float GameFontScale = 1.45f;
 
@@ -170,6 +179,27 @@ public static class PortUi
         return b;
     }
 
+    /// <summary>
+    /// Faz a pedra preencher o retângulo do botão (em vez de ficar menor, centrada, quando o formato não bate com a arte) e
+    /// sobe o texto um pouco: a pedra tem a borda de baixo mais grossa, e o centro da face fica acima do centro do retângulo.
+    /// Assim botões lado a lado do mesmo tamanho ficam do mesmo tamanho e o texto fica no meio.
+    /// </summary>
+    public static Button Fill(Button b)
+    {
+        if (b.GetComponent<StoneFit>() == null)
+        {
+            return b;
+        }
+        b.GetComponent<Image>().preserveAspect = false;
+        var t = b.GetComponentInChildren<Text>();
+        if (t != null)
+        {
+            t.rectTransform.offsetMin = new Vector2(0f, 7f);
+            t.rectTransform.offsetMax = Vector2.zero;
+        }
+        return b;
+    }
+
     /// <summary>Escolhe a placa comprida ou a curta conforme o formato do botão.</summary>
     public class StoneFit : MonoBehaviour
     {
@@ -196,8 +226,57 @@ public static class PortUi
     /// <summary>Pedra escura = não selecionado; pedra clara = selecionado.</summary>
     public static readonly Color StoneDim = new Color(0.55f, 0.55f, 0.6f, 1f);
 
+    /// <summary>Cor de um botão colorido (a pedra do jogo tingida, ou o bloco simples com fundo e texto na cor).</summary>
+    public class StoneTint : MonoBehaviour
+    {
+        public Color tint = Color.white;
+    }
+
+    /// <summary>Pinta o botão com a cor (ligado = cor cheia; desligado = mais apagada). Devolve o próprio botão.</summary>
+    public static Button Tint(Button b, Color tint, bool on = true)
+    {
+        var st = b.GetComponent<StoneTint>() ?? b.gameObject.AddComponent<StoneTint>();
+        st.tint = tint;
+        var colors = b.colors;
+        colors.disabledColor = new Color(0.78f, 0.78f, 0.78f, 0.75f); // desabilitado continua colorido, só mais fraco
+        b.colors = colors;
+        ApplyTint(b, on);
+        return b;
+    }
+
+    private static void ApplyTint(Button b, bool on)
+    {
+        var st = b.GetComponent<StoneTint>();
+        var img = b.GetComponent<Image>();
+        var t = b.GetComponentInChildren<Text>();
+        if (b.GetComponent<StoneFit>() != null)
+        {
+            // a pedra é cinza e escurece a cor: mistura com o branco e clareia para a cor aparecer viva
+            Color c = Color.Lerp(Color.white, st.tint, 0.85f);
+            c = new Color(Mathf.Min(1f, c.r * 1.3f), Mathf.Min(1f, c.g * 1.3f), Mathf.Min(1f, c.b * 1.3f), 1f);
+            img.color = on ? c : new Color(c.r * 0.6f, c.g * 0.6f, c.b * 0.6f, 1f);
+            if (t != null)
+            {
+                t.color = on ? Color.white : new Color(1f, 1f, 1f, 0.75f);
+            }
+        }
+        else
+        {
+            img.color = new Color(st.tint.r, st.tint.g, st.tint.b, on ? 0.38f : 0.16f);
+            if (t != null)
+            {
+                t.color = on ? Color.white : st.tint;
+            }
+        }
+    }
+
     public static void SetStoneSelected(Button b, bool selected)
     {
+        if (b.GetComponent<StoneTint>() != null)
+        {
+            ApplyTint(b, selected);
+            return;
+        }
         if (b.GetComponent<StoneFit>() != null)
         {
             b.GetComponent<Image>().color = selected ? Color.white : StoneDim;

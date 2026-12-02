@@ -57,6 +57,7 @@ public static class OnlineOptions
     public static bool CanEditServers = true;
     public static bool HasFallbackServer;
     public static bool HasUpdateCheck;
+    public static bool HasGameplayOptions; // ocultar nome da fase e julgamentos
     public static string DefaultLanguage = "pt";
     public static string DefaultPrimary = "";
     public static string DefaultFallback = "";
@@ -182,6 +183,28 @@ public static class OnlineOptions
         set
         {
             Store.Set("ghostnames", value ? "true" : "false");
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>Esconde o nome da fase que aparece dentro dela.</summary>
+    public static bool HideLevelName
+    {
+        get => (Store.Get("hidelevelname", "false") ?? "false") == "true";
+        set
+        {
+            Store.Set("hidelevelname", value ? "true" : "false");
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>Esconde os julgamentos (Perfeito, Tarde...) ao acertar um tile.</summary>
+    public static bool HideHitText
+    {
+        get => (Store.Get("hidehittext", "false") ?? "false") == "true";
+        set
+        {
+            Store.Set("hidehittext", value ? "true" : "false");
             Changed?.Invoke();
         }
     }
